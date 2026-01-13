@@ -1,65 +1,133 @@
-import Image from "next/image";
+import { getAccounts, getNetWorth, getAccountsSummary } from '@/actions/accounts';
+import { getTransactionStats } from '@/actions/transactions';
+import { getDailySnapshots } from '@/actions/snapshots';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  ArrowUpRight,
+  ArrowDownRight,
+  PiggyBank
+} from 'lucide-react';
+import { NetWorthChart } from '@/components/charts/net-worth-chart';
 
-export default function Home() {
+export default async function DashboardPage() {
+  const [netWorth, accountsSummary, transactionStats, dailySnapshotsData] = await Promise.all([
+    getNetWorth(),
+    getAccountsSummary(),
+    getTransactionStats(),
+    getDailySnapshots(),
+  ]);
+
+  // 计算日盈亏
+  const latestSnapshot = dailySnapshotsData[dailySnapshotsData.length - 1];
+  const dayPnl = parseFloat(latestSnapshot?.dayPnl || '0');
+  const dayReturnRate = parseFloat(latestSnapshot?.dayReturnRate || '0') * 100;
+
+  // 格式化金额
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('zh-CN', {
+      style: 'currency',
+      currency: 'CNY',
+      minimumFractionDigits: 2,
+    }).format(value);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="space-y-6">
+      {/* 页面标题 */}
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">仪表盘</h1>
+        <p className="text-slate-400 mt-1">资产概览与投资分析</p>
+      </div>
+
+      {/* KPI 卡片网格 */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* 净资产 */}
+        <Card className="bg-gradient-to-br from-blue-600 to-blue-700 border-0 text-white">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-blue-100">净资产</CardTitle>
+            <PiggyBank className="h-5 w-5 text-blue-200" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(netWorth)}</div>
+            <div className="flex items-center gap-1 mt-1">
+              {dayPnl >= 0 ? (
+                <TrendingUp className="h-4 w-4 text-green-300" />
+              ) : (
+                <TrendingDown className="h-4 w-4 text-red-300" />
+              )}
+              <span className={`text-sm ${dayPnl >= 0 ? 'text-green-300' : 'text-red-300'}`}>
+                {dayPnl >= 0 ? '+' : ''}{formatCurrency(dayPnl)} ({dayReturnRate.toFixed(2)}%)
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 今日收入 */}
+        <Card className="bg-slate-800/50 border-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-slate-400">累计收入</CardTitle>
+            <ArrowUpRight className="h-5 w-5 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-500">
+              {formatCurrency(transactionStats.totalIncome)}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">共 {transactionStats.transactionCount} 笔交易</p>
+          </CardContent>
+        </Card>
+
+        {/* 今日支出 */}
+        <Card className="bg-slate-800/50 border-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-slate-400">累计支出</CardTitle>
+            <ArrowDownRight className="h-5 w-5 text-red-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-500">
+              {formatCurrency(transactionStats.totalExpense)}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">节省开支，增加储蓄</p>
+          </CardContent>
+        </Card>
+
+        {/* 账户数量 */}
+        <Card className="bg-slate-800/50 border-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-slate-400">账户数</CardTitle>
+            <Wallet className="h-5 w-5 text-purple-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {Object.values(accountsSummary).reduce((sum, item) => sum + item.count, 0)}
+            </div>
+            <div className="flex gap-2 mt-1 flex-wrap">
+              {Object.entries(accountsSummary).map(([type, data]) => (
+                <Badge key={type} variant="secondary" className="bg-slate-700 text-slate-300">
+                  {type}: {data.count}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 图表区域 */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* 净值曲线 */}
+        <Card className="bg-slate-800/50 border-slate-700 lg:col-span-2">
+          <CardHeader>
+            <CardTitle>净值走势</CardTitle>
+            <CardDescription className="text-slate-400">过去30天资产变化趋势</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NetWorthChart data={dailySnapshotsData} />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
